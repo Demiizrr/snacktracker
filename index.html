@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WILL AND HARRY</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="login-screen" id="login-screen">
+    <div class="login-card">
+      <h2>Login</h2>
+      <p>Enter your username and password to access the manager.</p>
+      <form id="login-form">
+        <label>
+          Username
+          <input type="text" id="login-username" placeholder="admin" required />
+        </label>
+        <label>
+          Password
+          <input type="password" id="login-password" placeholder="password" required />
+        </label>
+        <p class="login-error hidden" id="login-error">Enter a username and password to continue.</p>
+        <button type="submit">Login</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="app-shell hidden" id="app-shell">
+    <header>
+      <div>
+        <h1>Will And Harry's Snack Tracker</h1>
+        <p>Track your snacks.</p>
+      </div>
+      <nav>
+        <button data-tab="dashboard" class="active">Dashboard</button>
+        <button data-tab="accounts">Accounts</button>
+        <button data-tab="items">Items</button>
+        <button data-tab="settings">Settings</button>
+        <button id="logout-button" class="secondary">Logout</button>
+      </nav>
+    </header>
+
+    <main>
+      <section id="dashboard" class="tab-panel active">
+        <div class="card">
+          <h2>Add a Purchase</h2>
+          <form id="purchase-form">
+            <div class="grid-2">
+              <label>
+                First Name
+                <input type="text" id="first-name" placeholder="First Name" required />
+              </label>
+              <label>
+                Last Name
+                <input type="text" id="last-name" placeholder="Last Name" required />
+              </label>
+            </div>
+
+            <label>
+              Select Item
+              <select id="item-select" required></select>
+            </label>
+
+            <div class="grid-3">
+              <label>
+                Quantity
+                <input type="number" id="item-qty" min="1" value="1" required />
+              </label>
+              <label>
+                Adjustment Type
+                <select id="adjustment-type">
+                  <option value="none">None</option>
+                  <option value="fee">Fee</option>
+                  <option value="discount">Discount</option>
+                </select>
+              </label>
+              <label>
+                Adjustment Amount
+                <input type="number" id="adjustment-value" step="0.01" min="0" value="0" />
+              </label>
+            </div>
+
+            <div class="summary-row">
+              <div>
+                <div class="summary-label">Base Amount</div>
+                <div id="base-amount">$0.00</div>
+              </div>
+              <div>
+                <div class="summary-label">Adjustment</div>
+                <div id="adjustment-display">$0.00</div>
+              </div>
+              <div>
+                <div class="summary-label">Total Purchase</div>
+                <div id="total-amount">$0.00</div>
+              </div>
+            </div>
+
+            <div class="button-row">
+              <button type="button" id="pay-now">Pay Now</button>
+              <button type="button" id="pay-later" class="secondary">Pay Later</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <h2>Quick Summary</h2>
+          <div class="stats-grid">
+            <div>
+              <span>Total Accounts</span>
+              <strong id="stat-accounts">0</strong>
+            </div>
+            <div>
+              <span>Total Debt</span>
+              <strong id="stat-debt">$0.00</strong>
+            </div>
+            <div>
+              <span>Total Paid</span>
+              <strong id="stat-paid">$0.00</strong>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="accounts" class="tab-panel">
+        <div class="card">
+          <div class="panel-header">
+            <h2>Accounts Spreadsheet</h2>
+            <input id="account-search" type="search" placeholder="Search name..." />
+          </div>
+
+          <div class="table-wrapper">
+            <table>
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Debt</th>
+                  <th>Total Paid</th>
+                  <th>Purchases</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="accounts-table"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card hidden" id="profile-card">
+          <div class="panel-header">
+            <h2 id="profile-title">Account Profile</h2>
+            <button id="close-profile">Close</button>
+          </div>
+
+          <div class="profile-grid">
+            <div>
+              <label>
+                Full Name
+                <input type="text" id="profile-name" disabled />
+              </label>
+            </div>
+            <div>
+              <label>
+                Debt
+                <input type="number" id="profile-debt" step="0.01" />
+              </label>
+            </div>
+            <div>
+              <label>
+                Total Paid
+                <input type="number" id="profile-paid" step="0.01" min="0" />
+              </label>
+            </div>
+            <div class="profile-actions">
+              <button id="save-profile">Save Account</button>
+              <button id="delete-account" class="secondary">Delete Account</button>
+            </div>
+          </div>
+
+          <div class="table-wrapper small">
+            <table>
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Item</th>
+                  <th>Qty</th>
+                  <th>Amount</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="profile-purchases"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="items" class="tab-panel">
+        <div class="card">
+          <h2>Item Catalog</h2>
+          <form id="item-form" class="grid-3">
+            <label>
+              Item Name
+              <input type="text" id="new-item-name" placeholder="Snack" required />
+            </label>
+            <label>
+              Price per item
+              <input type="number" id="new-item-price" step="0.01" min="0" placeholder="1.50" required />
+            </label>
+            <div class="item-form-actions">
+              <button type="submit">Add Item</button>
+            </div>
+          </form>
+
+          <div class="table-wrapper">
+            <table>
+              <thead>
+                <tr>
+                  <th>Item</th>
+                  <th>Price</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="items-table"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="settings" class="tab-panel">
+        <div class="card">
+          <h2>Settings</h2>
+          <form id="credentials-form" class="grid-2">
+            <label>
+              Current Username
+              <input type="text" id="current-username" disabled />
+            </label>
+            <label>
+              New Username
+              <input type="text" id="new-username" placeholder="new admin" />
+            </label>
+            <label>
+              New Password
+              <input type="password" id="new-password" placeholder="new password" />
+            </label>
+            <label>
+              Confirm Password
+              <input type="password" id="confirm-password" placeholder="confirm password" />
+            </label>
+            <div class="item-form-actions">
+              <button type="submit">Change Credentials</button>
+            </div>
+          </form>
+          <div style="margin-top:12px">
+            <button id="reset-data" class="secondary">Reset All Data</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+  <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyCADtaKGdU8MKSEmdL0o9OjhKHt39cEUF8",
+            authDomain: "wh-manager-139d1.firebaseapp.com",
+            projectId: "wh-manager-139d1",
+            storageBucket: "wh-manager-139d1.firebasestorage.app",
+            messagingSenderId: "546155750446",
+            appId: "1:546155750446:web:9b388557de78301bd8ebbf",
+            measurementId: "G-ZS0T0SEDKN"
+        };
+
+    firebase.initializeApp(firebaseConfig);
+  </script>
+  <script src="script.js"></script>
+</body>
+</html>
