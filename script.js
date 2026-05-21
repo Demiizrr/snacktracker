@@ -1,10 +1,6 @@
 const STORAGE_KEY = "school-hustle-data";
 const defaultData = {
-	items: [
-		{ id: "item-1", name: "Snack Pack", price: 2.5 },
-		{ id: "item-2", name: "Drink", price: 1.75 },
-		{ id: "item-3", name: "Candy Bar", price: 1.25 }
-	],
+	items: [],
 	accounts: []
 };
 
