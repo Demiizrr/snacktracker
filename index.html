@@ -58,6 +58,13 @@
             </div>
 
             <label>
+              Select Account
+              <select id="account-select">
+                <option value="">New account</option>
+              </select>
+            </label>
+
+            <label>
               Select Item
               <select id="item-select" required></select>
             </label>
@@ -77,7 +84,7 @@
               </label>
               <label>
                 Adjustment Amount
-                <input type="number" id="adjustment-value" step="0.01" min="0" value="0" />
+                <input type="text" id="adjustment-value" placeholder="0 or 10%" value="" />
               </label>
             </div>
 
@@ -126,7 +133,10 @@
         <div class="card">
           <div class="panel-header">
             <h2>Accounts Spreadsheet</h2>
-            <input id="account-search" type="search" placeholder="Search name..." />
+            <div class="panel-actions">
+              <input id="account-search" type="search" placeholder="Search name..." />
+              <button id="new-account-button" class="secondary">New Account</button>
+            </div>
           </div>
 
           <div class="table-wrapper">
@@ -155,7 +165,7 @@
             <div>
               <label>
                 Full Name
-                <input type="text" id="profile-name" disabled />
+                <input type="text" id="profile-name" />
               </label>
             </div>
             <div>
@@ -183,6 +193,7 @@
                   <th>Date</th>
                   <th>Item</th>
                   <th>Qty</th>
+                  <th>Adjustment</th>
                   <th>Amount</th>
                   <th>Status</th>
                 </tr>
@@ -223,6 +234,32 @@
             </table>
           </div>
         </div>
+
+        <div class="card hidden" id="item-profile-card">
+          <div class="panel-header">
+            <h2 id="item-profile-title">Item Editor</h2>
+            <button id="close-item-profile">Close</button>
+          </div>
+
+          <div class="profile-grid">
+            <div>
+              <label>
+                Item Name
+                <input type="text" id="item-profile-name" />
+              </label>
+            </div>
+            <div>
+              <label>
+                Price
+                <input type="number" id="item-profile-price" step="0.01" min="0" />
+              </label>
+            </div>
+            <div class="profile-actions">
+              <button id="save-item-profile">Save Item</button>
+              <button id="delete-item" class="secondary">Delete Item</button>
+            </div>
+          </div>
+        </div>
       </section>
 
       <section id="settings" class="tab-panel">
@@ -256,6 +293,7 @@
       </section>
     </main>
   </div>
+  <div id="toast-container" aria-live="polite" aria-atomic="true"></div>
 
   <script src="firebase-app-compat.js"></script>
   <script src="firebase-firestore-compat.js"></script>

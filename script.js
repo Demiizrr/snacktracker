@@ -16,10 +16,13 @@ const CREDENTIALS_DOC = "settings/credentials";
 let remoteCredentials = null;
 let remoteSyncInitialized = false;
 let selectedProfileId = null;
+let currentEditedItemId = null;
+let currentEditedItemName = null;
 
 const tabButtons = document.querySelectorAll("nav button[data-tab]");
 const tabPanels = document.querySelectorAll(".tab-panel");
 const itemSelect = document.getElementById("item-select");
+const accountSelect = document.getElementById("account-select");
 const itemQty = document.getElementById("item-qty");
 const adjustmentType = document.getElementById("adjustment-type");
 const adjustmentValue = document.getElementById("adjustment-value");
@@ -39,6 +42,7 @@ const profilePurchases = document.getElementById("profile-purchases");
 const saveProfileButton = document.getElementById("save-profile");
 const closeProfileButton = document.getElementById("close-profile");
 const accountSearch = document.getElementById("account-search");
+const newAccountButton = document.getElementById("new-account-button");
 const statAccounts = document.getElementById("stat-accounts");
 const statDebt = document.getElementById("stat-debt");
 const statPaid = document.getElementById("stat-paid");
@@ -60,6 +64,14 @@ const newPassword = document.getElementById("new-password");
 const confirmPassword = document.getElementById("confirm-password");
 const resetDataBtn = document.getElementById("reset-data");
 const deleteAccountBtn = document.getElementById("delete-account");
+const itemProfileCard = document.getElementById("item-profile-card");
+const itemProfileTitle = document.getElementById("item-profile-title");
+const itemProfileName = document.getElementById("item-profile-name");
+const itemProfilePrice = document.getElementById("item-profile-price");
+const saveItemProfileButton = document.getElementById("save-item-profile");
+const closeItemProfileButton = document.getElementById("close-item-profile");
+const deleteItemBtn = document.getElementById("delete-item");
+const toastContainer = document.getElementById("toast-container");
 
 init();
 
@@ -67,6 +79,7 @@ function init() {
 	initRemoteSync();
 	renderTabs();
 	renderItemOptions();
+	renderAccountSelect();
 	renderItemsTable();
 	renderAccountsTable();
 	updateTotals();
@@ -74,6 +87,7 @@ function init() {
 
 	tabButtons.forEach(button => button.addEventListener("click", switchTab));
 	itemSelect.addEventListener("change", updateAmountDisplay);
+	accountSelect.addEventListener("change", fillNamesFromSelectedAccount);
 	itemQty.addEventListener("input", updateAmountDisplay);
 	adjustmentType.addEventListener("change", updateAmountDisplay);
 	adjustmentValue.addEventListener("input", updateAmountDisplay);
@@ -81,8 +95,17 @@ function init() {
 	payLaterButton.addEventListener("click", () => submitPurchase(false));
 	itemForm.addEventListener("submit", handleItemCreate);
 	accountSearch.addEventListener("input", renderAccountsTable);
+	if (newAccountButton) newAccountButton.addEventListener("click", openNewAccountForm);
 	saveProfileButton.addEventListener("click", saveProfileDebt);
 	closeProfileButton.addEventListener("click", hideProfileCard);
+	if (saveItemProfileButton) saveItemProfileButton.addEventListener("click", saveItemProfile);
+	if (closeItemProfileButton) closeItemProfileButton.addEventListener("click", hideItemProfile);
+	if (deleteItemBtn) deleteItemBtn.addEventListener("click", () => {
+		if (!currentEditedItemId) return;
+		if (!confirm(`Delete item ${currentEditedItemName || "selected"}?`)) return;
+		removeItem(currentEditedItemId);
+		hideItemProfile();
+	});
 	loginForm.addEventListener("submit", handleLogin);
 	logoutButton.addEventListener("click", handleLogout);
 	if (credentialsForm) credentialsForm.addEventListener("submit", handleChangeCredentials);
@@ -111,6 +134,19 @@ function showApp() {
 	populateCredentialsForm();
 }
 
+function showToast(message, type = "info") {
+	if (!toastContainer) return;
+	const toast = document.createElement("div");
+	toast.className = `toast ${type}`;
+	toast.textContent = message;
+	toastContainer.appendChild(toast);
+	window.requestAnimationFrame(() => toast.classList.add("visible"));
+	setTimeout(() => {
+		toast.classList.remove("visible");
+		setTimeout(() => toast.remove(), 200);
+	}, 3800);
+}
+
 function handleLogin(event) {
 	event.preventDefault();
 	const username = loginUsername.value.trim();
@@ -119,12 +155,14 @@ function handleLogin(event) {
 	if (!username || !password) {
 		loginError.textContent = "Enter your username and password.";
 		loginError.classList.remove("hidden");
+		showToast("Enter your username and password.", "error");
 		return;
 	}
 
 	if (!validateCredentials(username, password)) {
 		loginError.textContent = "Invalid username or password.";
 		loginError.classList.remove("hidden");
+		showToast("Invalid username or password.", "error");
 		return;
 	}
 
@@ -183,11 +221,11 @@ function handleChangeCredentials(e) {
 	const np = newPassword.value;
 	const cp = confirmPassword.value;
 	if (!nu && !np) {
-		alert("Enter a new username or password to change.");
+		showToast("Enter a new username or password to change.", "error");
 		return;
 	}
 	if (np && np !== cp) {
-		alert("Passwords do not match.");
+		showToast("Passwords do not match.", "error");
 		return;
 	}
 
@@ -202,7 +240,7 @@ function handleChangeCredentials(e) {
 	newUsername.value = "";
 	newPassword.value = "";
 	confirmPassword.value = "";
-	alert('Credentials updated. You will be logged out.');
+	showToast('Credentials updated. You will be logged out.', 'success');
 	handleLogout();
 }
 
@@ -215,7 +253,10 @@ async function handleResetData() {
 }
 
 function handleDeleteCurrentAccount() {
-	if (!selectedProfileId) return alert('No account selected.');
+	if (!selectedProfileId) {
+		showToast('No account selected.', 'error');
+		return;
+	}
 	if (!confirm('Delete this account and all its purchases?')) return;
 	deleteAccount(selectedProfileId);
 	hideProfileCard();
@@ -376,23 +417,125 @@ function renderItemOptions() {
 	}
 }
 
+function renderAccountSelect() {
+	if (!accountSelect) return;
+	const currentValue = accountSelect.value || "";
+	accountSelect.innerHTML = "";
+	const newOption = document.createElement("option");
+	newOption.value = "";
+	newOption.textContent = "New account";
+	accountSelect.appendChild(newOption);
+	state.accounts
+		.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
+		.forEach(account => {
+			const option = document.createElement("option");
+			option.value = account.id;
+			option.textContent = account.name;
+			accountSelect.appendChild(option);
+		});
+	accountSelect.value = state.accounts.some(acc => acc.id === currentValue) ? currentValue : "";
+}
+
+function fillNamesFromSelectedAccount() {
+	if (!accountSelect) return;
+	const account = state.accounts.find(acc => acc.id === accountSelect.value);
+	if (!account) {
+		document.getElementById("first-name").value = "";
+		document.getElementById("last-name").value = "";
+		return;
+	}
+	const [first, last] = splitName(account.name);
+	document.getElementById("first-name").value = first;
+	document.getElementById("last-name").value = last;
+}
+
+function splitName(fullName) {
+	const parts = fullName.trim().split(" ");
+	if (parts.length <= 1) return [fullName.trim(), ""];
+	const last = parts.pop();
+	return [parts.join(" "), last];
+}
+
+function parseAdjustmentInput(rawInput, base, type) {
+	const raw = String(rawInput || "").trim();
+	const percentUsed = raw.includes("%");
+	let amount = 0;
+	let displayText = "$0.00";
+	let normalized = raw;
+
+	if (type === "none") {
+		return { amount: 0, displayText, normalized: "", percentUsed: false };
+	}
+
+	if (raw.length === 0) {
+		return { amount: 0, displayText, normalized, percentUsed: false };
+	}
+
+	if (percentUsed) {
+		const digits = raw.replace(/[^0-9.-]+/g, "").trim();
+		const value = Number(digits) || 0;
+		const percentValue = Math.abs(value);
+		amount = base * percentValue / 100;
+		if (type === "discount") amount = -Math.abs(amount);
+		normalized = `${percentValue.toFixed(2).replace(/\.00$/, "")} %`.replace(/\s*%$/, "%").replace(/\s+/, "");
+		normalized = `${percentValue.toFixed(2).replace(/\.00$/, "")} %`.replace(/\s*%$/, "%");
+		displayText = `${percentValue.toFixed(2).replace(/\.00$/, "")}% (${amount >= 0 ? "$" : "-$"}${Math.abs(amount).toFixed(2)})`;
+	} else {
+		const value = Number(raw);
+		amount = Number.isNaN(value) ? 0 : value;
+		if (type === "discount") amount = -Math.abs(amount);
+		else amount = Math.abs(amount);
+		displayText = `${amount >= 0 ? "$" : "-$"}${Math.abs(amount).toFixed(2)}`;
+		normalized = amount.toString();
+	}
+
+	return { amount, displayText, normalized, percentUsed };
+}
+
+function itemNameExists(name, excludeId) {
+	return state.items.some(item => item.id !== excludeId && item.name.toLowerCase() === name.trim().toLowerCase());
+}
+
+function updateItemNamesInPurchases(oldName, newName) {
+	state.accounts.forEach(account => {
+		let changed = false;
+		account.purchases.forEach(purchase => {
+			if (purchase.itemName === oldName) {
+				purchase.itemName = newName;
+				changed = true;
+			}
+		});
+		if (changed) {
+			saveAccountRemote(account);
+		}
+	});
+}
+
+function openNewAccountForm() {
+	selectedProfileId = null;
+	profileTitle.textContent = "New Account";
+	profileName.value = "";
+	profileDebt.value = "0.00";
+	profilePaid.value = "0.00";
+	profilePurchases.innerHTML = "";
+	profileCard.classList.remove("hidden");
+	document.querySelector("#accounts").scrollIntoView({ behavior: "smooth" });
+}
+
 function updateAmountDisplay() {
 	const item = getSelectedItem();
 	const qty = Math.max(1, Number(itemQty.value) || 1);
 	const base = item ? item.price * qty : 0;
-	const adjust = Number(adjustmentValue.value) || 0;
 	const type = adjustmentType.value;
-	let adjustment = 0;
+	const adjustmentInfo = parseAdjustmentInput(adjustmentValue.value, base, type);
 
-	if (type === "fee") {
-		adjustment = adjust;
-	} else if (type === "discount") {
-		adjustment = -adjust;
+	if (adjustmentInfo.percentUsed && adjustmentValue.value.trim() !== adjustmentInfo.normalized) {
+		adjustmentValue.value = adjustmentInfo.normalized;
 	}
 
-	const total = Math.max(0, base + adjustment);
+	const total = Math.max(0, base + adjustmentInfo.amount);
 	baseAmountEl.textContent = `$${base.toFixed(2)}`;
-	adjustmentDisplay.textContent = `${adjustment >= 0 ? "$" : "-$"}${Math.abs(adjustment).toFixed(2)}`;
+	adjustmentDisplay.textContent = adjustmentInfo.displayText;
 	totalAmountEl.textContent = `$${total.toFixed(2)}`;
 }
 
@@ -401,35 +544,33 @@ function getSelectedItem() {
 }
 
 function submitPurchase(isPaid) {
+	const selectedAccountId = accountSelect?.value;
 	const firstName = document.getElementById("first-name").value.trim();
 	const lastName = document.getElementById("last-name").value.trim();
 	const item = getSelectedItem();
 	const qty = Math.max(1, Number(itemQty.value) || 1);
-	const adjustValue = Number(adjustmentValue.value) || 0;
-	const adjustType = adjustmentType.value;
+	const type = adjustmentType.value;
+	const adjustmentInfo = parseAdjustmentInput(adjustmentValue.value, item ? item.price * qty : 0, type);
 
-	if (!firstName || !lastName || !item) {
-		alert("Please fill in the name and select an item before submitting.");
+	if (!item) {
+		showToast("Please select an item before submitting.", "error");
 		return;
 	}
 
-	const fullName = `${firstName} ${lastName}`;
-	let adjustment = 0;
+	if (!selectedAccountId && (!firstName || !lastName)) {
+		showToast("Please select or enter a name before submitting.", "error");
+		return;
+	}
+
+	const account = findOrCreateAccount(firstName, lastName, selectedAccountId);
+	const fullName = account.name;
 	let adjustmentLabel = "None";
 
-	if (adjustType === "fee") {
-		adjustment = adjustValue;
-		adjustmentLabel = "Fee";
-	}
-	if (adjustType === "discount") {
-		adjustment = -adjustValue;
-		adjustmentLabel = "Discount";
-	}
+	if (type === "fee") adjustmentLabel = "Fee";
+	if (type === "discount") adjustmentLabel = "Discount";
 
 	const base = item.price * qty;
-	const total = Math.max(0, base + adjustment);
-	const account = findOrCreateAccount(firstName, lastName);
-
+	const total = Math.max(0, base + adjustmentInfo.amount);
 	account.purchases.unshift({
 		id: `purchase-${Date.now()}`,
 		createdAt: new Date().toISOString(),
@@ -437,8 +578,9 @@ function submitPurchase(isPaid) {
 		price: item.price,
 		quantity: qty,
 		adjustmentLabel,
-		adjustment: adjustment,
-		total: total,
+		adjustment: adjustmentInfo.amount,
+		adjustmentInput: adjustmentInfo.normalized,
+		total,
 		paid: isPaid
 	});
 
@@ -453,14 +595,19 @@ function submitPurchase(isPaid) {
 	renderAccountsTable();
 	updateTotals();
 	purchaseForm.reset();
+	if (accountSelect) accountSelect.value = "";
 	adjustmentType.value = "none";
-	adjustmentValue.value = 0;
+	adjustmentValue.value = "";
 	updateAmountDisplay();
-	alert(`Purchase added for ${fullName} as ${isPaid ? "Paid" : "Pay Later"}.`);
+	showToast(`Purchase added for ${fullName} as ${isPaid ? "Paid" : "Pay Later"}.`, "success");
 }
 
-function findOrCreateAccount(firstName, lastName) {
-	const normalizedName = `${firstName.trim()} ${lastName.trim()}`;
+function findOrCreateAccount(firstName, lastName, accountId) {
+	if (accountId) {
+		const existing = state.accounts.find(acc => acc.id === accountId);
+		if (existing) return existing;
+	}
+	const normalizedName = `${firstName.trim()} ${lastName.trim()}`.trim();
 	let account = state.accounts.find(acc => acc.name.toLowerCase() === normalizedName.toLowerCase());
 	if (!account) {
 		account = {
@@ -515,26 +662,30 @@ function renderAccountsTable() {
 		row.append(nameCell, debtCell, paidCell, purchasesCell, actionsCell);
 		accountsTable.appendChild(row);
 	});
+	renderAccountSelect();
 }
 
 function renderItemsTable() {
 	itemsTable.innerHTML = "";
 	state.items.forEach(item => {
 		const row = document.createElement("tr");
+		row.classList.add("item-row");
+		row.addEventListener("click", () => openItemProfile(item.id));
+
 		const nameCell = document.createElement("td");
 		nameCell.textContent = item.name;
 		const priceCell = document.createElement("td");
 		priceCell.textContent = `$${item.price.toFixed(2)}`;
 		const actionsCell = document.createElement("td");
-		const editButton = document.createElement("button");
-		editButton.textContent = "Edit Price";
-		editButton.className = "secondary";
-		editButton.addEventListener("click", () => editItemPrice(item.id));
 		const removeButton = document.createElement("button");
-		removeButton.textContent = "Remove";
+		removeButton.textContent = "Delete";
 		removeButton.className = "secondary";
-		removeButton.addEventListener("click", () => removeItem(item.id));
-		actionsCell.append(editButton, removeButton);
+		removeButton.addEventListener("click", event => {
+			event.stopPropagation();
+			if (!confirm(`Delete item ${item.name}?`)) return;
+			removeItem(item.id);
+		});
+		actionsCell.append(removeButton);
 		row.append(nameCell, priceCell, actionsCell);
 		itemsTable.appendChild(row);
 	});
@@ -548,7 +699,12 @@ function handleItemCreate(event) {
 	const price = Number(priceField.value) || 0;
 
 	if (!name || price <= 0) {
-		alert("Enter a valid item name and price.");
+		showToast("Enter a valid item name and price.", "error");
+		return;
+	}
+
+	if (itemNameExists(name)) {
+		showToast("An item with that name already exists.", "error");
 		return;
 	}
 
@@ -566,28 +722,47 @@ function handleItemCreate(event) {
 	renderItemOptions();
 	renderItemsTable();
 	updateAmountDisplay();
+	showToast("Item created successfully.", "success");
 }
 
 function removeItem(itemId) {
+	const item = state.items.find(i => i.id === itemId);
 	state.items = state.items.filter(item => item.id !== itemId);
 	saveState();
 	deleteItemRemote(itemId);
 	renderItemOptions();
 	renderItemsTable();
 	updateAmountDisplay();
+	showToast(item ? `Deleted item ${item.name}.` : "Item deleted.", "success");
 }
 
-function editItemPrice(itemId) {
+function editItem(itemId) {
 	const item = state.items.find(i => i.id === itemId);
 	if (!item) return;
-	const rawValue = prompt(`Enter a new price for ${item.name}:`, item.price.toFixed(2));
-	if (rawValue === null) return;
-	const newPrice = Number(rawValue);
-	if (Number.isNaN(newPrice) || newPrice < 0) {
-		alert("Enter a valid non-negative price.");
+	const newName = prompt(`Enter a new name for ${item.name}:`, item.name);
+	if (newName === null) return;
+	const trimmedName = newName.trim();
+	if (!trimmedName) {
+		showToast("Enter a valid item name.", "error");
 		return;
 	}
+	if (itemNameExists(trimmedName, item.id)) {
+		showToast("An item with that name already exists.", "error");
+		return;
+	}
+	const rawPrice = prompt(`Enter a new price for ${trimmedName}:`, item.price.toFixed(2));
+	if (rawPrice === null) return;
+	const newPrice = Number(rawPrice);
+	if (Number.isNaN(newPrice) || newPrice < 0) {
+		showToast("Enter a valid non-negative price.", "error");
+		return;
+	}
+	const oldName = item.name;
+	item.name = trimmedName;
 	item.price = Number(newPrice.toFixed(2));
+	if (oldName !== trimmedName) {
+		updateItemNamesInPurchases(oldName, trimmedName);
+	}
 	saveState();
 	saveItemRemote(item);
 	renderItemOptions();
@@ -596,6 +771,7 @@ function editItemPrice(itemId) {
 }
 
 function deleteAccount(accountId) {
+	const account = state.accounts.find(a => a.id === accountId);
 	const before = state.accounts.length;
 	state.accounts = state.accounts.filter(a => a.id !== accountId);
 	if (state.accounts.length !== before) {
@@ -603,6 +779,7 @@ function deleteAccount(accountId) {
 		deleteAccountRemote(accountId);
 		renderAccountsTable();
 		updateTotals();
+		showToast(account ? `Deleted account ${account.name}.` : "Account deleted.", "success");
 	}
 }
 
@@ -612,6 +789,54 @@ function updateTotals() {
 	statAccounts.textContent = state.accounts.length;
 	statDebt.textContent = `$${totalDebt.toFixed(2)}`;
 	statPaid.textContent = `$${totalPaid.toFixed(2)}`;
+}
+
+function openItemProfile(itemId) {
+	const item = state.items.find(i => i.id === itemId);
+	if (!item) return;
+	currentEditedItemId = item.id;
+	currentEditedItemName = item.name;
+	itemProfileTitle.textContent = `Edit Item: ${item.name}`;
+	itemProfileName.value = item.name;
+	itemProfilePrice.value = item.price.toFixed(2);
+	itemProfileCard.classList.remove("hidden");
+	document.querySelector("#items").scrollIntoView({ behavior: "smooth" });
+}
+
+function hideItemProfile() {
+	currentEditedItemId = null;
+	currentEditedItemName = null;
+	itemProfileCard.classList.add("hidden");
+}
+
+function saveItemProfile() {
+	if (!currentEditedItemId) return;
+	const item = state.items.find(i => i.id === currentEditedItemId);
+	if (!item) return;
+	const newName = itemProfileName.value.trim();
+	const newPrice = Number(itemProfilePrice.value);
+
+	if (!newName || Number.isNaN(newPrice) || newPrice < 0) {
+		showToast("Enter a valid item name and price.", "error");
+		return;
+	}
+	if (itemNameExists(newName, item.id)) {
+		showToast("An item with that name already exists.", "error");
+		return;
+	}
+	const oldName = item.name;
+	item.name = newName;
+	item.price = Number(newPrice.toFixed(2));
+	if (oldName !== newName) {
+		updateItemNamesInPurchases(oldName, newName);
+	}
+	saveState();
+	saveItemRemote(item);
+	renderItemOptions();
+	renderItemsTable();
+	updateAmountDisplay();
+	showToast("Item updated successfully.", "success");
+	hideItemProfile();
 }
 
 function openProfile(accountId) {
@@ -632,14 +857,16 @@ function openProfile(accountId) {
 		const dateCell = document.createElement("td");
 		dateCell.textContent = new Date(purchase.createdAt).toLocaleDateString();
 		const itemCell = document.createElement("td");
-		itemCell.textContent = `${purchase.itemName} ${purchase.adjustmentLabel !== "None" ? `(${purchase.adjustmentLabel})` : ""}`;
+		itemCell.textContent = purchase.itemName;
 		const qtyCell = document.createElement("td");
 		qtyCell.textContent = purchase.quantity;
+		const adjustmentCell = document.createElement("td");
+		adjustmentCell.textContent = purchase.adjustmentLabel === "None" ? "None" : `${purchase.adjustmentLabel} ${purchase.adjustmentInput || `$${Math.abs(purchase.adjustment).toFixed(2)}`}`;
 		const amountCell = document.createElement("td");
 		amountCell.textContent = `$${purchase.total.toFixed(2)}`;
 		const statusCell = document.createElement("td");
 		statusCell.textContent = purchase.paid ? "Paid" : "Debt";
-		row.append(dateCell, itemCell, qtyCell, amountCell, statusCell);
+		row.append(dateCell, itemCell, qtyCell, adjustmentCell, amountCell, statusCell);
 		profilePurchases.appendChild(row);
 	});
 
@@ -653,16 +880,41 @@ function hideProfileCard() {
 }
 
 function saveProfileDebt() {
-	if (!selectedProfileId) return;
-	const account = state.accounts.find(acc => acc.id === selectedProfileId);
-	if (!account) return;
-	account.debt = Number(profileDebt.value) || 0;
-	account.totalPaid = Number(profilePaid.value) || 0;
+	const accountName = profileName.value.trim();
+	if (!accountName) {
+		showToast("Enter a full name for the account.", "error");
+		return;
+	}
+	const debt = Number(profileDebt.value) || 0;
+	const totalPaid = Number(profilePaid.value) || 0;
+
+	const duplicate = state.accounts.find(acc => acc.name.toLowerCase() === accountName.toLowerCase() && acc.id !== selectedProfileId);
+	if (duplicate) {
+		showToast("An account with that name already exists.", "error");
+		return;
+	}
+
+	let account = state.accounts.find(acc => acc.id === selectedProfileId);
+	if (!account) {
+		account = {
+			id: `account-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+			name: accountName,
+			debt,
+			totalPaid,
+			purchases: []
+		};
+		state.accounts.push(account);
+	} else {
+		account.name = accountName;
+		account.debt = debt;
+		account.totalPaid = totalPaid;
+	}
+
 	saveState();
 	saveAccountRemote(account);
 	renderAccountsTable();
 	updateTotals();
-	alert("Account values updated.");
+	showToast("Account values updated.", "success");
 }
 
 

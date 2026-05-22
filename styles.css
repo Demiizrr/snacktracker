@@ -326,6 +326,61 @@ button:focus {
   }
 }
 
+#toast-container {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  z-index: 9999;
+  pointer-events: none;
+}
+
+.toast {
+  min-width: 260px;
+  max-width: 340px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.18);
+  color: #fff;
+  background: rgba(17, 17, 17, 0.94);
+  opacity: 0;
+  transform: translateY(12px) scale(0.98);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  pointer-events: auto;
+}
+
+.toast.visible {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+.toast.success {
+  background: #157a33;
+}
+
+.toast.error {
+  background: #b02a37;
+}
+
+.toast.info {
+  background: #111;
+}
+
+.toast.warning {
+  background: #c47d00;
+}
+
+#item-profile-card {
+  margin-top: 20px;
+}
+
+#item-profile-card .profile-grid {
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  align-items: center;
+}
+
 @media (max-width: 720px) {
   .grid-2,
   .grid-3,
